@@ -27,10 +27,32 @@ pip install uv
 3. Create a virtual environment and install dependencies:
 
 ```bash
+# Install all dependencies (dev + notebooks)
 uv sync --all-extras
+
+# Or install specific groups
+uv sync --extra dev        # Development only
+uv sync --extra notebooks  # Notebooks only
 ```
 
-This will install all dependencies including development dependencies (pytest, ruff, mypy, etc.).
+This will install all dependencies including development dependencies (pytest, ruff, mypy, etc.) and notebook dependencies (jupyter, matplotlib, seaborn).
+
+### Working with Notebooks
+
+To run and edit the Jupyter notebooks:
+
+```bash
+# Make sure notebook dependencies are installed
+uv sync --extra notebooks
+
+# Start Jupyter notebook server
+uv run jupyter notebook
+
+# Or start JupyterLab
+uv run jupyter lab
+```
+
+The notebooks are located in the `notebooks/` directory.
 
 ## Building the Project
 

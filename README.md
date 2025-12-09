@@ -135,13 +135,32 @@ data = generator.generate(
 
 ## Examples
 
-See the [examples/](examples/) directory for more usage examples:
+### Python Scripts
+
+See the [examples/](examples/) directory for usage examples:
 - `basic_usage.py` - Demonstrates all generator types
 
 Run the examples with:
 ```bash
 uv run python examples/basic_usage.py
 ```
+
+### Jupyter Notebooks
+
+Interactive notebooks are available in the [notebooks/](notebooks/) directory:
+- `01_getting_started.ipynb` - Introduction and basic usage
+- `02_advanced_usage.ipynb` - Hierarchical series, dependencies, and scenarios
+
+To use the notebooks:
+```bash
+# Install notebook dependencies
+uv sync --extra notebooks
+
+# Start Jupyter
+uv run jupyter notebook
+```
+
+See [notebooks/README.md](notebooks/README.md) for more details.
 
 ## Development
 
