@@ -80,22 +80,26 @@ class SingleSeriesGenerator(BaseGenerator):
 
         # Add seasonality if specified
         if kwargs.get("seasonality", False):
+            days_per_week = 7
             time_idx = np.arange(self.length)
-            seasonal = np.sin(2 * np.pi * time_idx / 7)  # Weekly seasonality
+            seasonal = np.sin(2 * np.pi * time_idx / days_per_week)  # Weekly seasonality
             base_demand += seasonal
 
         # Incorporate exogenous factors if provided
         exog_factors = kwargs.get("exogenous_factors")
         if exog_factors is not None:
+            if len(exog_factors) != self.length:
+                raise ValueError(
+                    f"Exogenous factors length ({len(exog_factors)}) "
+                    f"must match time series length ({self.length})"
+                )
+
             exog_weights = kwargs.get("exog_weights", {})
             default_weight = 0.3
 
             for col in exog_factors.columns:
                 weight = exog_weights.get(col, default_weight)
-                # Normalize exogenous factor and apply weight
-                factor_values = exog_factors[col].values
-                if len(factor_values) == self.length:
-                    base_demand += weight * factor_values
+                base_demand += weight * exog_factors[col].values
 
         return pd.DataFrame({"value": base_demand}, index=dates)
 

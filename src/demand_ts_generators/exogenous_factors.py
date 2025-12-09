@@ -104,16 +104,18 @@ class ExogenousFactorsGenerator(BaseGenerator):
 
             elif factor_type == "temperature":
                 # Temperature with seasonal pattern
+                days_per_year = 365.25
                 time_idx = np.arange(self.length)
-                seasonal = 10 * np.sin(2 * np.pi * time_idx / 365.25)
+                seasonal = 10 * np.sin(2 * np.pi * time_idx / days_per_year)
                 noise = self.random_state.normal(0, temp_std, self.length)
                 data[factor_type] = temp_mean + seasonal + noise
 
             elif factor_type == "economic_index":
                 # Economic index with trend and noise
+                economic_index_baseline = 100
                 trend = econ_trend * np.arange(self.length)
                 noise = self.random_state.normal(0, 0.02, self.length)
-                data[factor_type] = 100 + trend + np.cumsum(noise)
+                data[factor_type] = economic_index_baseline + trend + np.cumsum(noise)
 
             elif factor_type == "weather_impact":
                 # Weather impact score (0-1 scale)

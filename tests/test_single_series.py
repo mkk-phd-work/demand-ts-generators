@@ -117,6 +117,20 @@ def test_single_series_exogenous_reproducibility() -> None:
     pd.testing.assert_frame_equal(data1, data2)
 
 
+def test_single_series_exogenous_length_mismatch() -> None:
+    """Test that mismatched lengths raise an error."""
+    import pytest
+
+    length = 100
+    exog_gen = ExogenousFactorsGenerator(seed=42, length=50)  # Different length
+    exog_factors = exog_gen.generate()
+
+    generator = SingleSeriesGenerator(seed=42, length=length)
+
+    with pytest.raises(ValueError, match="must match time series length"):
+        generator.generate(exogenous_factors=exog_factors)
+
+
 # TODO: Add tests for different frequency types
 # TODO: Add tests for edge cases (e.g., length=1, negative values)
 # TODO: Add tests for combined trend, seasonality, and exogenous factors
