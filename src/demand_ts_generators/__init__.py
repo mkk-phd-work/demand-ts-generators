@@ -5,6 +5,7 @@ A library for generating synthetic time series data for demand forecasting probl
 """
 
 from demand_ts_generators.base import BaseGenerator
+from demand_ts_generators.exogenous_factors import ExogenousFactorsGenerator
 from demand_ts_generators.hierarchical import HierarchicalGroupedGenerator
 from demand_ts_generators.multi_series_dependent import MultiSeriesDependentGenerator
 from demand_ts_generators.multi_series_independent import MultiSeriesIndependentGenerator
@@ -18,4 +19,5 @@ __all__ = [
     "MultiSeriesIndependentGenerator",
     "MultiSeriesDependentGenerator",
     "HierarchicalGroupedGenerator",
+    "ExogenousFactorsGenerator",
 ]

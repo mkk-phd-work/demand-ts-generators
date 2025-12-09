@@ -2,6 +2,7 @@
 
 from typing import Any, Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from demand_ts_generators.base import BaseGenerator
@@ -12,7 +13,8 @@ class SingleSeriesGenerator(BaseGenerator):
     Generator for single independent time series.
 
     This generator creates a single time series with configurable patterns
-    such as trend, seasonality, and noise.
+    such as trend, seasonality, and noise. It can optionally incorporate
+    exogenous factors that affect demand.
 
     Parameters
     ----------
@@ -27,6 +29,13 @@ class SingleSeriesGenerator(BaseGenerator):
     --------
     >>> generator = SingleSeriesGenerator(seed=42, length=365, freq='D')
     >>> data = generator.generate()
+
+    >>> # Generate with exogenous factors
+    >>> from demand_ts_generators import ExogenousFactorsGenerator
+    >>> exog_gen = ExogenousFactorsGenerator(seed=42, length=365)
+    >>> exog_factors = exog_gen.generate()
+    >>> generator = SingleSeriesGenerator(seed=42, length=365)
+    >>> data = generator.generate(exogenous_factors=exog_factors)
     """
 
     def __init__(
@@ -47,18 +56,48 @@ class SingleSeriesGenerator(BaseGenerator):
         Parameters
         ----------
         **kwargs : Any
-            Additional parameters for generation (e.g., trend, seasonality)
+            Additional parameters for generation:
+            - exogenous_factors : pd.DataFrame, optional exogenous factors to influence demand
+            - exog_weights : dict, optional weights for each exogenous factor (default: 0.3 each)
+            - trend : float, optional linear trend coefficient (default: 0.0)
+            - seasonality : bool, optional whether to add seasonality (default: False)
 
         Returns
         -------
         pd.DataFrame
             DataFrame with datetime index and 'value' column
         """
-        # TODO: Implement time series generation with trend, seasonality, and noise
         dates = pd.date_range(start="2020-01-01", periods=self.length, freq=self.freq)
-        values = self.random_state.randn(self.length)
 
-        return pd.DataFrame({"value": values}, index=dates)
+        # Base demand (random noise)
+        base_demand = self.random_state.randn(self.length)
+
+        # Add trend if specified
+        trend_coef = kwargs.get("trend", 0.0)
+        if trend_coef != 0.0:
+            trend = trend_coef * np.arange(self.length)
+            base_demand += trend
+
+        # Add seasonality if specified
+        if kwargs.get("seasonality", False):
+            time_idx = np.arange(self.length)
+            seasonal = np.sin(2 * np.pi * time_idx / 7)  # Weekly seasonality
+            base_demand += seasonal
+
+        # Incorporate exogenous factors if provided
+        exog_factors = kwargs.get("exogenous_factors")
+        if exog_factors is not None:
+            exog_weights = kwargs.get("exog_weights", {})
+            default_weight = 0.3
+
+            for col in exog_factors.columns:
+                weight = exog_weights.get(col, default_weight)
+                # Normalize exogenous factor and apply weight
+                factor_values = exog_factors[col].values
+                if len(factor_values) == self.length:
+                    base_demand += weight * factor_values
+
+        return pd.DataFrame({"value": base_demand}, index=dates)
 
     def get_config(self) -> Dict[str, Any]:
         """

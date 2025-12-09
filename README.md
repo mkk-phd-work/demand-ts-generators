@@ -13,6 +13,7 @@ This library provides a set of generators for creating synthetic demand time ser
 - **Multi-Series Independent**: Generate multiple independent time series
 - **Multi-Series Dependent**: Generate time series with dependencies between them
 - **Hierarchical Grouped**: Generate hierarchical time series with aggregation relationships
+- **Exogenous Factors**: Generate external factors that can affect demand (promotions, holidays, weather, economic indicators)
 
 ## Installation
 
@@ -99,10 +100,43 @@ generator = HierarchicalGroupedGenerator(
 data = generator.generate()
 ```
 
+### Exogenous Factors Generation
+
+```python
+from demand_ts_generators import ExogenousFactorsGenerator
+
+# Generate exogenous factors that can affect demand
+exog_gen = ExogenousFactorsGenerator(
+    seed=42,
+    length=365,
+    factor_types=['promotion', 'holiday', 'temperature', 'economic_index']
+)
+
+exog_factors = exog_gen.generate()
+print(exog_factors.head())
+```
+
+### Single Series with Exogenous Factors
+
+```python
+from demand_ts_generators import SingleSeriesGenerator, ExogenousFactorsGenerator
+
+# Generate exogenous factors
+exog_gen = ExogenousFactorsGenerator(seed=42, length=365)
+exog_factors = exog_gen.generate()
+
+# Generate demand series influenced by exogenous factors
+generator = SingleSeriesGenerator(seed=42, length=365)
+data = generator.generate(
+    exogenous_factors=exog_factors,
+    exog_weights={'promotion': 1.5, 'holiday': 1.2, 'temperature': 0.3}
+)
+```
+
 ## Examples
 
 See the [examples/](examples/) directory for more usage examples:
-- `basic_usage.py` - Demonstrates all four generator types
+- `basic_usage.py` - Demonstrates all generator types
 
 Run the examples with:
 ```bash

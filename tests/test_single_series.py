@@ -2,6 +2,7 @@
 
 import pandas as pd
 
+from demand_ts_generators.exogenous_factors import ExogenousFactorsGenerator
 from demand_ts_generators.single_series import SingleSeriesGenerator
 
 
@@ -45,6 +46,77 @@ def test_single_series_generator_get_config() -> None:
     assert config["freq"] == "H"
 
 
-# TODO: Add tests for trend, seasonality, and noise parameters once implemented
+def test_single_series_with_trend() -> None:
+    """Test single series generation with trend."""
+    generator = SingleSeriesGenerator(seed=42, length=100)
+    data = generator.generate(trend=0.1)
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # With positive trend, later values should generally be higher
+    first_half_mean = data["value"][:50].mean()
+    second_half_mean = data["value"][50:].mean()
+    assert second_half_mean > first_half_mean
+
+
+def test_single_series_with_seasonality() -> None:
+    """Test single series generation with seasonality."""
+    generator = SingleSeriesGenerator(seed=42, length=100)
+    data = generator.generate(seasonality=True)
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # Data should have some variation due to seasonality
+    assert data["value"].std() > 0
+
+
+def test_single_series_with_exogenous_factors() -> None:
+    """Test single series generation with exogenous factors."""
+    length = 100
+    exog_gen = ExogenousFactorsGenerator(seed=42, length=length, factor_types=["promotion"])
+    exog_factors = exog_gen.generate()
+
+    generator = SingleSeriesGenerator(seed=42, length=length)
+    data = generator.generate(exogenous_factors=exog_factors)
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == length
+    assert "value" in data.columns
+
+
+def test_single_series_with_exogenous_factors_and_weights() -> None:
+    """Test single series generation with exogenous factors and custom weights."""
+    length = 100
+    exog_gen = ExogenousFactorsGenerator(
+        seed=42, length=length, factor_types=["promotion", "temperature"]
+    )
+    exog_factors = exog_gen.generate()
+
+    generator = SingleSeriesGenerator(seed=42, length=length)
+    weights = {"promotion": 1.0, "temperature": 0.1}
+    data = generator.generate(exogenous_factors=exog_factors, exog_weights=weights)
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == length
+    # Data should be influenced by exogenous factors
+    assert data["value"].std() > 0
+
+
+def test_single_series_exogenous_reproducibility() -> None:
+    """Test that generation with exogenous factors is reproducible."""
+    length = 100
+    exog_gen = ExogenousFactorsGenerator(seed=42, length=length)
+    exog_factors = exog_gen.generate()
+
+    generator1 = SingleSeriesGenerator(seed=42, length=length)
+    generator2 = SingleSeriesGenerator(seed=42, length=length)
+
+    data1 = generator1.generate(exogenous_factors=exog_factors)
+    data2 = generator2.generate(exogenous_factors=exog_factors)
+
+    pd.testing.assert_frame_equal(data1, data2)
+
+
 # TODO: Add tests for different frequency types
 # TODO: Add tests for edge cases (e.g., length=1, negative values)
+# TODO: Add tests for combined trend, seasonality, and exogenous factors

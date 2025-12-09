@@ -116,6 +116,52 @@ Generates time series organized in a hierarchical structure with aggregation rel
       Products Products  Products
 ```
 
+### 5. ExogenousFactorsGenerator
+
+Generates external factors that can influence demand patterns.
+
+**Use cases:**
+- Modeling impact of promotions and marketing campaigns
+- Weather and climate effects on demand
+- Economic indicators influence
+- Holiday and seasonal events
+- Competitor activity
+- Social media buzz and sentiment
+
+**Key features:**
+- Multiple factor types: promotions, holidays, temperature, economic indicators, weather, competitor activity, social media
+- Binary indicators for discrete events (promotions, holidays)
+- Continuous factors with realistic patterns (temperature with seasonality, economic trends)
+- Customizable probabilities and parameters
+- Can be incorporated into demand generation via weights
+
+**Supported factor types:**
+```python
+# Binary factors (0/1)
+- promotion: Binary indicator for promotional periods
+- holiday: Binary indicator for holidays
+
+# Continuous factors
+- temperature: Seasonal temperature patterns
+- economic_index: Economic indicators with trend and noise
+- weather_impact: Weather impact score (0-1)
+- competitor_activity: Competitor activity level (0-1)
+- social_media_buzz: Social media activity with occasional spikes
+```
+
+**Integration with demand generators:**
+Exogenous factors can be passed to generators (currently SingleSeriesGenerator) to influence demand:
+```python
+exog_gen = ExogenousFactorsGenerator(seed=42, length=365)
+exog_factors = exog_gen.generate()
+
+demand_gen = SingleSeriesGenerator(seed=42, length=365)
+demand = demand_gen.generate(
+    exogenous_factors=exog_factors,
+    exog_weights={'promotion': 1.5, 'holiday': 1.2}
+)
+```
+
 ## Data Patterns
 
 The library supports generation of common demand patterns:
@@ -139,6 +185,12 @@ The library supports generation of common demand patterns:
 - Promotions and campaigns
 - Holidays and special occasions
 - Structural breaks
+
+### Exogenous Factors
+- External variables that affect demand
+- Can be binary (events) or continuous (measurements)
+- Configurable impact weights
+- Realistic patterns for each factor type
 
 ## Design Patterns
 
