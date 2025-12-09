@@ -76,7 +76,8 @@ class MultiSeriesIndependentGenerator(BaseGenerator):
 
         for i, name in enumerate(self.series_names):
             # Each series has base_value with random noise (10% of base_value)
-            data[name] = self.base_value + self.random_state.randn(self.length) * (self.base_value * 0.1)
+            noise_scale = self.base_value * 0.1
+            data[name] = self.base_value + self.random_state.randn(self.length) * noise_scale
 
         return pd.DataFrame(data, index=dates)
 

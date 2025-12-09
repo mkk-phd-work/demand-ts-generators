@@ -78,7 +78,8 @@ class SingleSeriesGenerator(BaseGenerator):
         dates = pd.date_range(start=self.start_date, periods=self.length, freq=self.freq)
 
         # Start with base value and add random noise
-        base_demand = self.base_value + self.random_state.randn(self.length) * (self.base_value * 0.1)
+        noise_scale = self.base_value * 0.1
+        base_demand = self.base_value + self.random_state.randn(self.length) * noise_scale
 
         # Add trend if specified
         trend_coef = kwargs.get("trend", 0.0)
