@@ -1,0 +1,117 @@
+"""Single series generator for independent time series."""
+
+from typing import Any, Dict, Optional
+
+import numpy as np
+import pandas as pd
+
+from demand_ts_generators.base import BaseGenerator
+
+
+class SingleSeriesGenerator(BaseGenerator):
+    """
+    Generator for single independent time series.
+
+    This generator creates a single time series with configurable patterns
+    such as trend, seasonality, and noise. It can optionally incorporate
+    exogenous factors that affect demand.
+
+    Parameters
+    ----------
+    seed : Optional[int], default=None
+        Random seed for reproducibility
+    length : int, default=100
+        Length of the time series
+    freq : str, default='D'
+        Frequency of the time series (e.g., 'D' for daily, 'H' for hourly)
+
+    Examples
+    --------
+    >>> generator = SingleSeriesGenerator(seed=42, length=365, freq='D')
+    >>> data = generator.generate()
+
+    >>> # Generate with exogenous factors
+    >>> from demand_ts_generators import ExogenousFactorsGenerator
+    >>> exog_gen = ExogenousFactorsGenerator(seed=42, length=365)
+    >>> exog_factors = exog_gen.generate()
+    >>> generator = SingleSeriesGenerator(seed=42, length=365)
+    >>> data = generator.generate(exogenous_factors=exog_factors)
+    """
+
+    def __init__(
+        self,
+        seed: Optional[int] = None,
+        length: int = 100,
+        freq: str = "D",
+    ) -> None:
+        """Initialize the single series generator."""
+        super().__init__(seed)
+        self.length = length
+        self.freq = freq
+
+    def generate(self, **kwargs: Any) -> pd.DataFrame:
+        """
+        Generate a single synthetic time series.
+
+        Parameters
+        ----------
+        **kwargs : Any
+            Additional parameters for generation:
+            - exogenous_factors : pd.DataFrame, optional exogenous factors to influence demand
+            - exog_weights : dict, optional weights for each exogenous factor (default: 0.3 each)
+            - trend : float, optional linear trend coefficient (default: 0.0)
+            - seasonality : bool, optional whether to add seasonality (default: False)
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame with datetime index and 'value' column
+        """
+        dates = pd.date_range(start="2020-01-01", periods=self.length, freq=self.freq)
+
+        # Base demand (random noise)
+        base_demand = self.random_state.randn(self.length)
+
+        # Add trend if specified
+        trend_coef = kwargs.get("trend", 0.0)
+        if trend_coef != 0.0:
+            trend = trend_coef * np.arange(self.length)
+            base_demand += trend
+
+        # Add seasonality if specified
+        if kwargs.get("seasonality", False):
+            days_per_week = 7
+            time_idx = np.arange(self.length)
+            seasonal = np.sin(2 * np.pi * time_idx / days_per_week)  # Weekly seasonality
+            base_demand += seasonal
+
+        # Incorporate exogenous factors if provided
+        exog_factors = kwargs.get("exogenous_factors")
+        if exog_factors is not None:
+            if len(exog_factors) != self.length:
+                raise ValueError(
+                    f"Exogenous factors length ({len(exog_factors)}) "
+                    f"must match time series length ({self.length})"
+                )
+
+            exog_weights = kwargs.get("exog_weights", {})
+            default_weight = 0.3
+
+            for col in exog_factors.columns:
+                weight = exog_weights.get(col, default_weight)
+                base_demand += weight * exog_factors[col].values
+
+        return pd.DataFrame({"value": base_demand}, index=dates)
+
+    def get_config(self) -> Dict[str, Any]:
+        """
+        Get the configuration of the generator.
+
+        Returns
+        -------
+        Dict[str, Any]
+            Configuration dictionary
+        """
+        config = super().get_config()
+        config.update({"length": self.length, "freq": self.freq})
+        return config
