@@ -99,6 +99,16 @@ generator = HierarchicalGroupedGenerator(
 data = generator.generate()
 ```
 
+## Examples
+
+See the [examples/](examples/) directory for more usage examples:
+- `basic_usage.py` - Demonstrates all four generator types
+
+Run the examples with:
+```bash
+uv run python examples/basic_usage.py
+```
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
