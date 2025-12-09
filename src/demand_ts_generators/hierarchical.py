@@ -29,6 +29,10 @@ class HierarchicalGroupedGenerator(BaseGenerator):
         Frequency of the time series (e.g., 'D' for daily, 'H' for hourly)
     aggregation_consistent : bool, default=True
         Whether to ensure bottom-up aggregation consistency
+    base_value : float, default=100.0
+        Base value around which the time series are generated
+    start_date : str, default='2020-01-01'
+        Start date for the time series in format 'YYYY-MM-DD'
 
     Examples
     --------
@@ -49,6 +53,8 @@ class HierarchicalGroupedGenerator(BaseGenerator):
         length: int = 100,
         freq: str = "D",
         aggregation_consistent: bool = True,
+        base_value: float = 100.0,
+        start_date: str = "2020-01-01",
     ) -> None:
         """Initialize the hierarchical grouped generator."""
         super().__init__(seed)
@@ -57,6 +63,8 @@ class HierarchicalGroupedGenerator(BaseGenerator):
         self.length = length
         self.freq = freq
         self.aggregation_consistent = aggregation_consistent
+        self.base_value = base_value
+        self.start_date = start_date
 
         if len(self.hierarchy_levels) != len(self.num_nodes_per_level):
             raise ValueError(
@@ -79,7 +87,7 @@ class HierarchicalGroupedGenerator(BaseGenerator):
         """
         # TODO: Implement hierarchical time series generation
         # For now, generate simple bottom-level series (implementation stub)
-        dates = pd.date_range(start="2020-01-01", periods=self.length, freq=self.freq)
+        dates = pd.date_range(start=self.start_date, periods=self.length, freq=self.freq)
 
         # Generate bottom-level series
         bottom_level_count = self.num_nodes_per_level[-1]
@@ -88,13 +96,15 @@ class HierarchicalGroupedGenerator(BaseGenerator):
         for i in range(bottom_level_count):
             for date in dates:
                 # TODO: Implement proper hierarchy structure
+                # Each series has base_value with random noise (10% of base_value)
+                noise = self.random_state.randn() * (self.base_value * 0.1)
                 data.append(
                     {
                         "date": date,
                         "hierarchy_0": f"h0_{i % self.num_nodes_per_level[0]}",
                         "hierarchy_1": f"h1_{i % self.num_nodes_per_level[1]}",
                         "hierarchy_2": f"h2_{i}",
-                        "value": self.random_state.randn(),
+                        "value": self.base_value + noise,
                     }
                 )
 
@@ -119,6 +129,8 @@ class HierarchicalGroupedGenerator(BaseGenerator):
                 "length": self.length,
                 "freq": self.freq,
                 "aggregation_consistent": self.aggregation_consistent,
+                "base_value": self.base_value,
+                "start_date": self.start_date,
             }
         )
         return config

@@ -24,6 +24,10 @@ class SingleSeriesGenerator(BaseGenerator):
         Length of the time series
     freq : str, default='D'
         Frequency of the time series (e.g., 'D' for daily, 'H' for hourly)
+    base_value : float, default=100.0
+        Base value around which the time series is generated
+    start_date : str, default='2020-01-01'
+        Start date for the time series in format 'YYYY-MM-DD'
 
     Examples
     --------
@@ -43,11 +47,15 @@ class SingleSeriesGenerator(BaseGenerator):
         seed: Optional[int] = None,
         length: int = 100,
         freq: str = "D",
+        base_value: float = 100.0,
+        start_date: str = "2020-01-01",
     ) -> None:
         """Initialize the single series generator."""
         super().__init__(seed)
         self.length = length
         self.freq = freq
+        self.base_value = base_value
+        self.start_date = start_date
 
     def generate(self, **kwargs: Any) -> pd.DataFrame:
         """
@@ -67,10 +75,10 @@ class SingleSeriesGenerator(BaseGenerator):
         pd.DataFrame
             DataFrame with datetime index and 'value' column
         """
-        dates = pd.date_range(start="2020-01-01", periods=self.length, freq=self.freq)
+        dates = pd.date_range(start=self.start_date, periods=self.length, freq=self.freq)
 
-        # Base demand (random noise)
-        base_demand = self.random_state.randn(self.length)
+        # Start with base value and add random noise
+        base_demand = self.base_value + self.random_state.randn(self.length) * (self.base_value * 0.1)
 
         # Add trend if specified
         trend_coef = kwargs.get("trend", 0.0)
@@ -113,5 +121,10 @@ class SingleSeriesGenerator(BaseGenerator):
             Configuration dictionary
         """
         config = super().get_config()
-        config.update({"length": self.length, "freq": self.freq})
+        config.update({
+            "length": self.length,
+            "freq": self.freq,
+            "base_value": self.base_value,
+            "start_date": self.start_date,
+        })
         return config

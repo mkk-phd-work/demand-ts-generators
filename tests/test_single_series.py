@@ -131,6 +131,45 @@ def test_single_series_exogenous_length_mismatch() -> None:
         generator.generate(exogenous_factors=exog_factors)
 
 
+def test_single_series_with_base_value() -> None:
+    """Test single series generation with custom base value."""
+    base_value = 500.0
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=base_value)
+    data = generator.generate()
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # Values should be around the base value (within reasonable range)
+    assert data["value"].mean() > base_value * 0.5
+    assert data["value"].mean() < base_value * 1.5
+
+
+def test_single_series_with_custom_start_date() -> None:
+    """Test single series generation with custom start date."""
+    start_date = "2023-06-15"
+    generator = SingleSeriesGenerator(seed=42, length=10, start_date=start_date)
+    data = generator.generate()
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 10
+    assert data.index[0] == pd.Timestamp(start_date)
+    # Check that dates are sequential
+    assert data.index[-1] == pd.Timestamp(start_date) + pd.Timedelta(days=9)
+
+
+def test_single_series_base_value_in_config() -> None:
+    """Test that base_value is included in config."""
+    base_value = 250.0
+    start_date = "2022-01-01"
+    generator = SingleSeriesGenerator(
+        seed=42, length=100, base_value=base_value, start_date=start_date
+    )
+    config = generator.get_config()
+
+    assert config["base_value"] == base_value
+    assert config["start_date"] == start_date
+
+
 # TODO: Add tests for different frequency types
 # TODO: Add tests for edge cases (e.g., length=1, negative values)
 # TODO: Add tests for combined trend, seasonality, and exogenous factors
