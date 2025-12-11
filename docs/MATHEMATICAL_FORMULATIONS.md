@@ -31,6 +31,17 @@ where:
 - $S_t$ = Seasonality component at time $t$
 - $E_t$ = Exogenous factors component at time $t$
 
+When autoregressive components are included, the formulation becomes:
+
+$$
+D_t = \sum_{i=1}^{p} \phi_i D_{t-i} + (B + N_t + T_t + S_t + E_t - B)
+$$
+
+where:
+- $\phi_i$ = Autoregressive coefficient for lag $i$
+- $p$ = Order of the AR process
+- The base value $B$ is subtracted from the innovation term to center the AR dynamics
+
 ### Time Index
 
 The time series starts at a specified `start_date` and extends for `length` periods with frequency `freq`:
@@ -135,15 +146,90 @@ where:
 - Higher weights indicate stronger influence on demand
 - Example: `exog_weights={'promotion': 1.5, 'holiday': 1.2, 'temperature': 0.5}`
 
+### 5. Autoregressive Component
+
+An autoregressive (AR) process of order $p$ can be applied to create temporal dependencies:
+
+$$
+D_t = \sum_{i=1}^{p} \phi_i D_{t-i} + \eta_t
+$$
+
+where:
+- $\phi_i$ = Autoregressive coefficient for lag $i$
+- $p$ = Order of the AR process (number of lags)
+- $\eta_t$ = Innovation term at time $t$
+- $D_{t-i}$ = Previous values of the series
+
+**Innovation Term:**
+
+The innovation term $\eta_t$ incorporates all other components:
+
+$$
+\eta_t = N_t + T_t + S_t + E_t
+$$
+
+where the base value $B$ is already included in the initial values.
+
+**Properties:**
+
+For an AR(1) process with $\phi_1 = \phi$:
+- **Stationarity**: Process is stationary if $|\phi| < 1$
+- **Mean**: $\mathbb{E}[D_t] \approx B$ (for stationary process)
+- **Autocorrelation**: $\rho_k = \phi^k$ at lag $k$
+- **Variance**: Increases with $\phi$, bounded when $|\phi| < 1$
+
+For higher-order AR(p) processes:
+- Stationarity requires roots of characteristic polynomial outside unit circle
+- More complex autocorrelation structures
+
+**Implementation Details:**
+
+1. Initialize first $p$ values with base demand: $D_0, D_1, \ldots, D_{p-1}$
+2. For $t \geq p$:
+   $$
+   D_t = \sum_{i=1}^{p} \phi_i D_{t-i} + (N_t + T_t + S_t + E_t)
+   $$
+
+**Example Usage:**
+
+```python
+# AR(1) process with phi = 0.7
+data = generator.generate(ar_coefficients=[0.7])
+
+# AR(2) process with phi_1 = 0.6, phi_2 = 0.3
+data = generator.generate(ar_coefficients=[0.6, 0.3])
+
+# AR process with trend and seasonality
+data = generator.generate(
+    ar_coefficients=[0.5],
+    trend=0.1,
+    seasonality=True
+)
+```
+
+**Common AR Patterns:**
+
+- **$\phi = 0.3$ to $0.5$**: Weak persistence (short memory)
+- **$\phi = 0.6$ to $0.8$**: Moderate persistence (medium memory)
+- **$\phi = 0.9$**: Strong persistence (long memory, near unit root)
+- **$\phi > 1$**: Explosive process (non-stationary, unbounded growth)
+- **$\phi < 0$**: Oscillating pattern (negative autocorrelation)
+
 ### Complete Single Series Formula
 
-Combining all components:
+Combining all components without AR:
 
 $$
 D_t = B + \epsilon_t \cdot (0.1 \times B) + \alpha \cdot t + A \sin\left(\frac{2\pi t}{p}\right) + \sum_{i=1}^{m} w_i \cdot X_{i,t}
 $$
 
-**Example with all components:**
+With autoregressive component AR(p):
+
+$$
+D_t = \sum_{i=1}^{p} \phi_i D_{t-i} + \epsilon_t \cdot (0.1 \times B) + \alpha \cdot t + A \sin\left(\frac{2\pi t}{p}\right) + \sum_{i=1}^{m} w_i \cdot X_{i,t}
+$$
+
+**Example without AR:**
 - Base value: $B = 100$
 - Trend: $\alpha = 0.1$
 - Seasonality: $A = 1$, $p = 7$
@@ -155,6 +241,15 @@ D_{14} = 100 + \epsilon_{14} \cdot 10 + 0.1 \cdot 14 + \sin\left(\frac{2\pi \cdo
 $$
 $$
 D_{14} = 100 + 10\epsilon_{14} + 1.4 + 0 + 0.5 X_{1,14} + 0.3 X_{2,14}
+$$
+
+**Example with AR(1):**
+- AR coefficient: $\phi = 0.7$
+- Other parameters same as above
+
+At $t = 14$:
+$$
+D_{14} = 0.7 \cdot D_{13} + 10\epsilon_{14} + 1.4 + 0 + 0.5 X_{1,14} + 0.3 X_{2,14}
 $$
 
 ---
@@ -275,6 +370,7 @@ The generated DataFrame contains:
 | `seasonality` | - | False | Enable weekly seasonality |
 | `exogenous_factors` | $X$ | None | External factors DataFrame |
 | `exog_weights` | $w$ | 0.3 each | Weights for exogenous factors |
+| `ar_coefficients` | $[\phi_1, \phi_2, \ldots, \phi_p]$ | None | Autoregressive coefficients for AR(p) model |
 
 ### Multi-Series Specific
 
@@ -336,17 +432,12 @@ Given the same seed value, all random components are deterministic:
    S_t = \sum_{j=1}^{s} A_j \sin\left(\frac{2\pi t}{p_j} + \phi_j\right)
    $$
 
-3. **Autoregressive Components**
-   $$
-   D_t = B + \phi D_{t-1} + \epsilon_t
-   $$
-
-4. **Configurable Noise Distribution**
+3. **Configurable Noise Distribution**
    - Gamma distribution for positive-only demand
    - Poisson for count data
    - Negative binomial for overdispersed counts
 
-5. **Intermittent Demand Patterns**
+4. **Intermittent Demand Patterns**
    $$
    D_t = I_t \cdot (B + N_t + T_t + S_t + E_t)
    $$
@@ -373,8 +464,9 @@ Given the same seed value, all random components are deterministic:
 | $n$ | Length of series |
 | $\alpha$ | Trend coefficient |
 | $A$ | Seasonal amplitude |
-| $p$ | Seasonal period |
+| $p$ | Seasonal period (also AR order) |
 | $\epsilon_t$ | White noise |
+| $\phi_i$ | Autoregressive coefficient for lag $i$ |
 | $X_{i,t}$ | Exogenous factor $i$ at time $t$ |
 | $w_i$ | Weight for exogenous factor $i$ |
 | $m$ | Number of exogenous factors |

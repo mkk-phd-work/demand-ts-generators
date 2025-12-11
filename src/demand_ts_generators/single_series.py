@@ -69,6 +69,8 @@ class SingleSeriesGenerator(BaseGenerator):
             - exog_weights : dict, optional weights for each exogenous factor (default: 0.3 each)
             - trend : float, optional linear trend coefficient (default: 0.0)
             - seasonality : bool, optional whether to add seasonality (default: False)
+            - ar_coefficients : list or array, optional autoregressive coefficients for AR(p) model
+              (default: None). If provided, applies AR process: y_t = sum(phi_i * y_{t-i}) + noise
 
         Returns
         -------
@@ -109,6 +111,33 @@ class SingleSeriesGenerator(BaseGenerator):
             for col in exog_factors.columns:
                 weight = exog_weights.get(col, default_weight)
                 base_demand += weight * exog_factors[col].values
+
+        # Apply autoregressive process if specified
+        ar_coefficients = kwargs.get("ar_coefficients")
+        if ar_coefficients is not None:
+            ar_coefficients = np.array(ar_coefficients)
+            p = len(ar_coefficients)
+
+            if p == 0:
+                raise ValueError("ar_coefficients must not be empty")
+
+            # Create AR process: y_t = sum(phi_i * y_{t-i}) + noise
+            ar_series = np.zeros(self.length)
+
+            # Initialize first p values with base_demand values
+            for i in range(min(p, self.length)):
+                ar_series[i] = base_demand[i]
+
+            # Apply AR process from index p onwards
+            for t in range(p, self.length):
+                # AR component: sum of phi_i * y_{t-i}
+                ar_component = sum(
+                    ar_coefficients[i] * ar_series[t - i - 1] for i in range(p)
+                )
+                # Add current noise/trend/seasonality/exogenous contribution
+                ar_series[t] = ar_component + (base_demand[t] - self.base_value)
+
+            base_demand = ar_series
 
         return pd.DataFrame({"value": base_demand}, index=dates)
 

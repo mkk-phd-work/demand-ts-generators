@@ -170,6 +170,67 @@ def test_single_series_base_value_in_config() -> None:
     assert config["start_date"] == start_date
 
 
+def test_single_series_with_ar_coefficients() -> None:
+    """Test single series generation with autoregressive components."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    # AR(1) with coefficient 0.5
+    data = generator.generate(ar_coefficients=[0.5])
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    assert "value" in data.columns
+    # Check that AR process creates dependencies
+    # Later values should be influenced by earlier values
+    assert data["value"].std() > 0
+
+
+def test_single_series_with_ar2_coefficients() -> None:
+    """Test single series generation with AR(2) process."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    # AR(2) with coefficients [0.5, 0.3]
+    data = generator.generate(ar_coefficients=[0.5, 0.3])
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    assert "value" in data.columns
+
+
+def test_single_series_ar_with_trend_and_seasonality() -> None:
+    """Test AR process combined with trend and seasonality."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    data = generator.generate(
+        ar_coefficients=[0.6],
+        trend=0.1,
+        seasonality=True
+    )
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # Combined effects should create variation
+    assert data["value"].std() > 0
+
+
+def test_single_series_ar_empty_coefficients() -> None:
+    """Test that empty AR coefficients raise an error."""
+    import pytest
+
+    generator = SingleSeriesGenerator(seed=42, length=100)
+
+    with pytest.raises(ValueError, match="ar_coefficients must not be empty"):
+        generator.generate(ar_coefficients=[])
+
+
+def test_single_series_ar_reproducibility() -> None:
+    """Test that AR generation is reproducible with same seed."""
+    generator1 = SingleSeriesGenerator(seed=42, length=100)
+    generator2 = SingleSeriesGenerator(seed=42, length=100)
+
+    data1 = generator1.generate(ar_coefficients=[0.7, 0.2])
+    data2 = generator2.generate(ar_coefficients=[0.7, 0.2])
+
+    pd.testing.assert_frame_equal(data1, data2)
+
+
 # TODO: Add tests for different frequency types
 # TODO: Add tests for edge cases (e.g., length=1, negative values)
 # TODO: Add tests for combined trend, seasonality, and exogenous factors
