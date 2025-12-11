@@ -131,6 +131,106 @@ def test_single_series_exogenous_length_mismatch() -> None:
         generator.generate(exogenous_factors=exog_factors)
 
 
+def test_single_series_with_base_value() -> None:
+    """Test single series generation with custom base value."""
+    base_value = 500.0
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=base_value)
+    data = generator.generate()
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # Values should be around the base value (within reasonable range)
+    assert data["value"].mean() > base_value * 0.5
+    assert data["value"].mean() < base_value * 1.5
+
+
+def test_single_series_with_custom_start_date() -> None:
+    """Test single series generation with custom start date."""
+    start_date = "2023-06-15"
+    generator = SingleSeriesGenerator(seed=42, length=10, start_date=start_date)
+    data = generator.generate()
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 10
+    assert data.index[0] == pd.Timestamp(start_date)
+    # Check that dates are sequential
+    assert data.index[-1] == pd.Timestamp(start_date) + pd.Timedelta(days=9)
+
+
+def test_single_series_base_value_in_config() -> None:
+    """Test that base_value is included in config."""
+    base_value = 250.0
+    start_date = "2022-01-01"
+    generator = SingleSeriesGenerator(
+        seed=42, length=100, base_value=base_value, start_date=start_date
+    )
+    config = generator.get_config()
+
+    assert config["base_value"] == base_value
+    assert config["start_date"] == start_date
+
+
+def test_single_series_with_ar_coefficients() -> None:
+    """Test single series generation with autoregressive components."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    # AR(1) with coefficient 0.5
+    data = generator.generate(ar_coefficients=[0.5])
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    assert "value" in data.columns
+    # Check that AR process creates dependencies
+    # Later values should be influenced by earlier values
+    assert data["value"].std() > 0
+
+
+def test_single_series_with_ar2_coefficients() -> None:
+    """Test single series generation with AR(2) process."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    # AR(2) with coefficients [0.5, 0.3]
+    data = generator.generate(ar_coefficients=[0.5, 0.3])
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    assert "value" in data.columns
+
+
+def test_single_series_ar_with_trend_and_seasonality() -> None:
+    """Test AR process combined with trend and seasonality."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=100.0)
+    data = generator.generate(
+        ar_coefficients=[0.6],
+        trend=0.1,
+        seasonality=True
+    )
+
+    assert isinstance(data, pd.DataFrame)
+    assert len(data) == 100
+    # Combined effects should create variation
+    assert data["value"].std() > 0
+
+
+def test_single_series_ar_empty_coefficients() -> None:
+    """Test that empty AR coefficients raise an error."""
+    import pytest
+
+    generator = SingleSeriesGenerator(seed=42, length=100)
+
+    with pytest.raises(ValueError, match="ar_coefficients must not be empty"):
+        generator.generate(ar_coefficients=[])
+
+
+def test_single_series_ar_reproducibility() -> None:
+    """Test that AR generation is reproducible with same seed."""
+    generator1 = SingleSeriesGenerator(seed=42, length=100)
+    generator2 = SingleSeriesGenerator(seed=42, length=100)
+
+    data1 = generator1.generate(ar_coefficients=[0.7, 0.2])
+    data2 = generator2.generate(ar_coefficients=[0.7, 0.2])
+
+    pd.testing.assert_frame_equal(data1, data2)
+
+
 # TODO: Add tests for different frequency types
 # TODO: Add tests for edge cases (e.g., length=1, negative values)
 # TODO: Add tests for combined trend, seasonality, and exogenous factors

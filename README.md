@@ -97,6 +97,7 @@ generator = HierarchicalGroupedGenerator(
     aggregation_consistent=True
 )
 
+
 data = generator.generate()
 ```
 
