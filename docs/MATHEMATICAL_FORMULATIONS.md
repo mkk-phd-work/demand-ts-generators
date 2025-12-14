@@ -281,18 +281,205 @@ $$
 
 ### Multi-Series Dependent Generator
 
-Generates time series with dependencies between them (to be fully implemented).
+Generates time series with dependencies between them using a Vector Autoregressive (VAR) process.
 
-**Planned Formulation:**
+#### VAR Process Formulation
+
+The VAR(p) model describes the interdependence between multiple time series using lagged values and error correlations:
 
 $$
-D_{i,t} = B_i + \epsilon_{i,t} + T_{i,t} + S_{i,t} + \sum_{j \in \text{parents}(i)} \rho_{ij} \cdot D_{j,t-\tau_{ij}}
+\mathbf{Y}_t = \mathbf{c} + \sum_{i=1}^{p} \mathbf{A}_i \mathbf{Y}_{t-i} + \mathbf{B} \mathbf{X}_t + \boldsymbol{\epsilon}_t
 $$
 
 where:
-- $\rho_{ij}$ = Dependency strength from series $j$ to series $i$
-- $\tau_{ij}$ = Lag between series $j$ and series $i$
-- $\text{parents}(i)$ = Set of series that influence series $i$
+- $\mathbf{Y}_t = [Y_{1,t}, Y_{2,t}, \ldots, Y_{k,t}]^T$ = Vector of $k$ demand series at time $t$
+- $\mathbf{c} = [c_1, c_2, \ldots, c_k]^T$ = Constant vector (intercept for each series)
+- $\mathbf{A}_i$ = $k \times k$ coefficient matrix for lag $i$ capturing lagged temporal interdependence
+- $p$ = Order of the VAR process (number of lags)
+- $\mathbf{B}$ = $k \times m$ exogenous coefficient matrix
+- $\mathbf{X}_t$ = $[X_{1,t}, X_{2,t}, \ldots, X_{m,t}]^T$ = Vector of $m$ exogenous factors at time $t$
+- $\boldsymbol{\epsilon}_t = [\epsilon_{1,t}, \epsilon_{2,t}, \ldots, \epsilon_{k,t}]^T$ = Innovation vector at time $t$
+
+**Error Structure:**
+
+The innovation vector follows a multivariate normal distribution:
+
+$$
+\boldsymbol{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma})
+$$
+
+where $\boldsymbol{\Sigma}$ is the $k \times k$ covariance matrix:
+
+$$
+\boldsymbol{\Sigma} = \begin{bmatrix}
+\sigma_1^2 & \sigma_{12} & \cdots & \sigma_{1k} \\
+\sigma_{21} & \sigma_2^2 & \cdots & \sigma_{2k} \\
+\vdots & \vdots & \ddots & \vdots \\
+\sigma_{k1} & \sigma_{k2} & \cdots & \sigma_k^2
+\end{bmatrix}
+$$
+
+**Properties:**
+- Diagonal elements $\sigma_i^2$: Variance of series $i$
+- Off-diagonal elements $\sigma_{ij}$: Instantaneous covariance between series $i$ and $j$
+- $\sigma_{ij} = \sigma_{ji}$ (symmetry)
+
+#### Modeling Substitution and Cannibalization Effects
+
+**Negative Covariances:**
+
+To model competitive behavior and substitution effects, negative off-diagonal elements in $\boldsymbol{\Sigma}$ are used:
+
+$$
+\sigma_{ij} < 0 \quad \text{implies substitution between products } i \text{ and } j
+$$
+
+**Interpretation:**
+- **Positive $\sigma_{ij}$**: Complementary products (demand moves together)
+  - Example: Printer and ink cartridges
+- **Negative $\sigma_{ij}$**: Substitute products (demand moves in opposite directions)
+  - Example: Coca-Cola and Pepsi
+- **Zero $\sigma_{ij}$**: Independent products (no instantaneous relationship)
+
+**Example Configuration:**
+
+For 3 products where Product 1 and Product 2 are substitutes:
+
+$$
+\boldsymbol{\Sigma} = \begin{bmatrix}
+10.0 & -3.5 & 0.0 \\
+-3.5 & 10.0 & 0.0 \\
+0.0 & 0.0 & 10.0
+\end{bmatrix}
+$$
+
+This configuration ensures:
+- When Product 1 experiences a positive shock, Product 2 tends to experience a negative shock (substitution)
+- Product 3 is independent of the other two
+
+#### Handling Negative Demand Values
+
+**Physical Interpretation:**
+
+While demand quantities are typically non-negative in practice, the mathematical model may generate negative values under certain conditions:
+
+1. **Strong substitution effects**: Large negative covariances combined with positive shocks
+2. **Negative trend components**: Declining markets or phase-out products
+3. **Large negative exogenous impacts**: Major disruptions (e.g., recalls, bans)
+
+**Treatment Options:**
+
+The generator supports multiple approaches for handling negative demand:
+
+**Option 1: Allow Negative Values (Modeling Returns/Cancellations)**
+$$
+Y_{i,t} \in \mathbb{R} \quad \text{(unrestricted)}
+$$
+- Use case: Net demand including returns, cancellations, or inventory adjustments
+- Example: $Y_{i,t} = -50$ could represent 50 units of returns exceeding new demand
+
+**Option 2: Truncation at Zero**
+$$
+Y_{i,t}^{\text{obs}} = \max(0, Y_{i,t})
+$$
+- Use case: Physical demand that cannot be negative
+- Preserves non-negativity constraint
+- May introduce bias in statistical properties
+
+**Option 3: Transformation (Recommended for Strictly Positive Demand)**
+$$
+Y_{i,t} = \exp(Z_{i,t})
+$$
+where $Z_{i,t}$ follows the VAR process. This ensures $Y_{i,t} > 0$ always.
+
+**Default Behavior:**
+
+By default, the generator allows negative values to maintain statistical properties of the VAR process. Users can apply post-processing transformations based on their specific use case.
+
+#### Coherent Simulation Process
+
+The VAR simulation follows these steps:
+
+1. **Initialize**: Set first $p$ observations with base values or historical data
+2. **Draw Innovation**: Sample $\boldsymbol{\epsilon}_t \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma})$
+3. **Compute Demand**: Apply VAR equation
+   $$
+   \mathbf{Y}_t = \mathbf{c} + \sum_{i=1}^{p} \mathbf{A}_i \mathbf{Y}_{t-i} + \mathbf{B} \mathbf{X}_t + \boldsymbol{\epsilon}_t
+   $$
+4. **Repeat**: For all $t = p+1, p+2, \ldots, T$
+
+**Stationarity:**
+
+For stable long-term behavior, the VAR process should be stationary. This requires the eigenvalues of the companion matrix to be inside the unit circle. The generator can check and enforce this condition.
+
+#### Implementation Details
+
+The generator uses the `statsmodels` library's `VARProcess.simulate_var` method for efficient and statistically rigorous simulation:
+
+```python
+from statsmodels.tsa.api import VAR
+
+# Configure VAR parameters
+var_params = {
+    'coefs': [A1, A2, ...],      # List of lag coefficient matrices
+    'coefs_exog': B,              # Exogenous coefficient matrix
+    'sigma_u': Sigma,             # Error covariance matrix
+    'trend': 'c'                  # Include constant term
+}
+
+# Simulate
+simulated_data = var_model.simulate_var(nsimulations=T, ...)
+```
+
+#### Example Usage
+
+```python
+# Example 1: Two substitute products with negative covariance
+import numpy as np
+
+generator = MultiSeriesDependentGenerator(
+    seed=42,
+    num_series=2,
+    length=365
+)
+
+# Define negative covariance for substitution
+cov_matrix = np.array([
+    [10.0, -4.0],
+    [-4.0, 10.0]
+])
+
+# Define VAR(1) coefficients
+A1 = np.array([
+    [0.6, 0.1],
+    [0.1, 0.6]
+])
+
+data = generator.generate(
+    var_coefs=[A1],
+    error_cov=cov_matrix,
+    base_values=[100.0, 100.0]
+)
+
+# Example 2: Three products with complex dependencies
+A1 = np.array([
+    [0.5, 0.2, 0.0],
+    [0.1, 0.5, 0.1],
+    [0.0, 0.1, 0.5]
+])
+
+cov_matrix = np.array([
+    [10.0, -3.0, 2.0],   # Product 1 substitutes 2, complements 3
+    [-3.0, 10.0, 0.0],   # Product 2 substitutes 1, independent of 3
+    [2.0, 0.0, 10.0]     # Product 3 complements 1, independent of 2
+])
+
+data = generator.generate(
+    var_coefs=[A1],
+    error_cov=cov_matrix,
+    base_values=[100.0, 120.0, 80.0]
+)
+```
 
 ---
 
@@ -451,10 +638,15 @@ Given the same seed value, all random components are deterministic:
 2. Box, G. E. P., Jenkins, G. M., Reinsel, G. C., & Ljung, G. M. (2015). *Time Series Analysis: Forecasting and Control*, 5th edition.
 3. Athanasopoulos, G., Hyndman, R. J., Kourentzes, N., & Petropoulos, F. (2017). Forecasting with temporal hierarchies. *European Journal of Operational Research*, 262(1), 60-74.
 4. Nike Inc. (2020). *timeseries-generator*. GitHub repository: https://github.com/Nike-Inc/timeseries-generator
+5. Lütkepohl, H. (2005). *New Introduction to Multiple Time Series Analysis*. Springer-Verlag Berlin Heidelberg.
+6. Sims, C. A. (1980). Macroeconomics and Reality. *Econometrica*, 48(1), 1-48.
+7. Seabold, S., & Perktold, J. (2010). Statsmodels: Econometric and Statistical Modeling with Python. *Proceedings of the 9th Python in Science Conference*, 92-96.
 
 ---
 
 ## Notation Summary
+
+### Single Series Notation
 
 | Symbol | Description |
 |--------|-------------|
@@ -464,14 +656,35 @@ Given the same seed value, all random components are deterministic:
 | $n$ | Length of series |
 | $\alpha$ | Trend coefficient |
 | $A$ | Seasonal amplitude |
-| $p$ | Seasonal period (also AR order) |
-| $\epsilon_t$ | White noise |
+| $p$ | Seasonal period (also AR order, VAR order) |
+| $\epsilon_t$ | White noise (innovation term) |
 | $\phi_i$ | Autoregressive coefficient for lag $i$ |
 | $X_{i,t}$ | Exogenous factor $i$ at time $t$ |
 | $w_i$ | Weight for exogenous factor $i$ |
 | $m$ | Number of exogenous factors |
+| $\mathcal{N}(\mu, \sigma^2)$ | Normal distribution |
+
+### Multi-Series Notation
+
+| Symbol | Description |
+|--------|-------------|
 | $k$ | Number of series |
+| $\mathbf{Y}_t$ | Vector of $k$ demands at time $t$ |
+| $Y_{i,t}$ | Demand of series $i$ at time $t$ |
+| $\mathbf{c}$ | Constant vector (intercept) |
+| $\mathbf{A}_i$ | $k \times k$ VAR coefficient matrix for lag $i$ |
+| $\mathbf{B}$ | $k \times m$ exogenous coefficient matrix |
+| $\mathbf{X}_t$ | Vector of $m$ exogenous factors at time $t$ |
+| $\boldsymbol{\epsilon}_t$ | Innovation vector at time $t$ |
+| $\boldsymbol{\Sigma}$ | $k \times k$ error covariance matrix |
+| $\sigma_i^2$ | Variance of series $i$ |
+| $\sigma_{ij}$ | Covariance between series $i$ and $j$ |
+
+### Hierarchical Notation
+
+| Symbol | Description |
+|--------|-------------|
 | $L$ | Number of hierarchy levels |
 | $n_\ell$ | Nodes at level $\ell$ |
 | $\mathcal{H}$ | Set of hierarchy levels |
-| $\mathcal{N}(\mu, \sigma^2)$ | Normal distribution |
+| $h$ | Hierarchical node identifier |
