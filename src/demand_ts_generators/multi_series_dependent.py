@@ -193,7 +193,7 @@ class MultiSeriesDependentGenerator(BaseGenerator):
 
         # Simulate VAR process
         # Set random seed from our random_state
-        seed = self.random_state.randint(0, 2**31 - 1)
+        seed = self.random_state.randint(0, np.iinfo(np.int32).max)
 
         simulated = var_process.simulate_var(
             steps=self.length, offset=offset, seed=seed
