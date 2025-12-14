@@ -1,12 +1,12 @@
 [project]
 name = "demand-ts-generators"
-version = "0.1.0"
+version = "0.1.1"
 description = "Synthetic data generation library for demand forecasting problems"
 readme = "README.md"
 authors = [
     { name = "copilot-swe-agent[bot]", email = "198982749+Copilot@users.noreply.github.com" }
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.24.0",
     "pandas>=2.0.0",
@@ -18,7 +18,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -36,6 +35,8 @@ notebooks = [
     "notebook>=7.0.0",
     "matplotlib>=3.7.0",
     "seaborn>=0.12.0",
+    "pandas-stubs>=2.2.2.240807",
+    "statsmodels>=0.14.6",
 ]
 
 [build-system]
@@ -48,19 +49,16 @@ addopts = "--cov=demand_ts_generators --cov-report=term-missing"
 
 [tool.ruff]
 line-length = 100
-target-version = "py39"
+target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W"]
 ignore = []
 
 [tool.mypy]
-python_version = "3.9"
+python_version = "3.10"
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
 
-[dependency-groups]
-dev = [
-    "pandas-stubs>=2.2.2.240807",
-]
+ 

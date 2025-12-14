@@ -1,0 +1,47 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "uv install",
+            "type": "shell",
+            "command": "uv pip install -e .",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "uv install dev",
+            "type": "shell",
+            "command": "uv pip install -e .[dev]",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "uv install notebooks",
+            "type": "shell",
+            "command": "uv pip install -e .[notebooks]",
+            "group": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "uv test",
+            "type": "shell",
+            "command": "uv run pytest",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "uv lint",
+            "type": "shell",
+            "command": "uv run ruff check src/ tests/",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "uv type-check",
+            "type": "shell",
+            "command": "uv run mypy src/ tests/",
+            "group": "test",
+            "problemMatcher": []
+        }
+    ]
+}
