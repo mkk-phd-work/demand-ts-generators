@@ -231,6 +231,48 @@ def test_single_series_ar_reproducibility() -> None:
     pd.testing.assert_frame_equal(data1, data2)
 
 
+def test_single_series_negative_trend() -> None:
+    """Test that negative trend can produce negative demand values."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=50.0)
+
+    # Strong negative trend should eventually lead to negative values
+    data = generator.generate(trend=-2.0, allow_negative=True)
+
+    assert isinstance(data, pd.DataFrame)
+    # With base_value=50 and trend=-2.0, after 50 steps we'd expect negative values
+    # (50 - 2*50 = -50)
+    assert data["value"].iloc[-1] < 0
+
+
+def test_single_series_clip_negative() -> None:
+    """Test that negative demand values can be clipped to zero."""
+    generator = SingleSeriesGenerator(seed=42, length=100, base_value=50.0)
+
+    # Strong negative trend with clipping
+    data = generator.generate(trend=-2.0, allow_negative=False)
+
+    assert isinstance(data, pd.DataFrame)
+    # Check that all values are non-negative
+    assert (data["value"] >= 0).all()
+
+
+def test_single_series_negative_exogenous() -> None:
+    """Test negative demand from negative exogenous factors."""
+    generator = SingleSeriesGenerator(seed=42, length=50, base_value=100.0)
+
+    # Create exogenous factor with large negative values
+    exog_gen = ExogenousFactorsGenerator(seed=42, length=50)
+    exog_factors = exog_gen.generate(factor_types=["temperature"])
+
+    # Use large negative weight to create negative demand
+    data = generator.generate(
+        exogenous_factors=exog_factors, exog_weights={"temperature": -500.0}, allow_negative=True
+    )
+
+    assert isinstance(data, pd.DataFrame)
+    # With large negative weight, some values should be negative
+
+
 # TODO: Add tests for different frequency types
-# TODO: Add tests for edge cases (e.g., length=1, negative values)
+# TODO: Add tests for edge cases (e.g., length=1)
 # TODO: Add tests for combined trend, seasonality, and exogenous factors

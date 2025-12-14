@@ -62,26 +62,44 @@ data = generator.generate()
 print(data.head())
 ```
 
-### Multi-Series with Dependencies
+### Multi-Series with Dependencies (VAR Process)
 
 ```python
+import numpy as np
 from demand_ts_generators import MultiSeriesDependentGenerator
 
-# Define dependencies between series
-dependencies = [
-    ('series_0', 'series_1'),  # series_1 depends on series_0
-    ('series_0', 'series_2'),  # series_2 depends on series_0
-]
-
+# Create generator for two substitute products
 generator = MultiSeriesDependentGenerator(
     seed=42,
-    num_series=5,
+    num_series=2,
     length=365,
-    dependencies=dependencies
+    series_names=['coca_cola', 'pepsi']
 )
 
-data = generator.generate()
+# Define VAR(1) coefficients for lagged temporal dependencies
+A1 = np.array([
+    [0.6, 0.1],  # Each product depends on its own past and competitor's past
+    [0.1, 0.6]
+])
+
+# Define negative covariance for instantaneous substitution effect
+# Negative off-diagonal elements model competitive behavior
+cov_matrix = np.array([
+    [10.0, -4.0],  # Negative covariance: when Coke gets a positive shock,
+    [-4.0, 10.0]   # Pepsi tends to get a negative shock (substitution)
+])
+
+data = generator.generate(var_coefs=[A1], error_cov=cov_matrix)
+print(data.head())
 ```
+
+**Key Features:**
+- **VAR Process**: Models both lagged and instantaneous dependencies
+- **Negative Covariances**: Captures substitution/cannibalization effects
+- **Negative Demand Values**: Supports returns, cancellations, or net inventory changes
+- **Flexible Control**: Option to clip negative values if needed
+
+See `examples/var_negative_demand.py` for more detailed examples.
 
 ### Hierarchical Grouped Series
 
@@ -140,10 +158,12 @@ data = generator.generate(
 
 See the [examples/](examples/) directory for usage examples:
 - `basic_usage.py` - Demonstrates all generator types
+- `var_negative_demand.py` - VAR process with negative demand and substitution effects
 
 Run the examples with:
 ```bash
-uv run python examples/basic_usage.py
+python examples/basic_usage.py
+python examples/var_negative_demand.py
 ```
 
 ### Jupyter Notebooks
@@ -170,6 +190,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
 ## Architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details on the library's design and abstractions.
+
+## Mathematical Formulations
+
+See [docs/MATHEMATICAL_FORMULATIONS.md](docs/MATHEMATICAL_FORMULATIONS.md) for detailed mathematical descriptions of:
+- Single series generation with AR processes
+- VAR (Vector Autoregressive) processes for multi-series dependencies
+- Error covariance matrices for instantaneous correlations
+- Handling negative demand values
+- Substitution and cannibalization effects
 
 ## Inspiration
 
