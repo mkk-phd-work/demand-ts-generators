@@ -6,6 +6,7 @@ with:
 1. Lagged temporal dependencies through VAR coefficients
 2. Instantaneous substitution effects through negative covariances
 3. Handling of negative demand values
+
 """
 
 import numpy as np
