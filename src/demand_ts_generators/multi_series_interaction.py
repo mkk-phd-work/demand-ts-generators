@@ -6,9 +6,10 @@ with explicit interaction terms designed for explainability analysis using
 SHAP interaction values (ShapIQ).
 """
 
+from typing import Callable, Dict, List, Optional
+
 import numpy as np
 import pandas as pd
-from typing import Optional, Dict, List, Tuple, Callable
 from numpy.typing import NDArray
 
 from demand_ts_generators.base import BaseGenerator
@@ -17,10 +18,10 @@ from demand_ts_generators.base import BaseGenerator
 class MultiSeriesInteractionGenerator(BaseGenerator):
     """
     Generate multivariate time series with known interaction effects.
-    
+
     This generator implements a VARX model with explicit interaction terms:
     Y_t = c + Σ(Φ_l * Y_{t-l}) + Σ(B_r * X_{t-r}) + interaction_terms + ε_t
-    
+
     Parameters
     ----------
     n_series : int
@@ -31,7 +32,7 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         Exogenous variable lag order (s)
     seed : Optional[int], default=None
         Random seed for reproducibility
-    
+
     Attributes
     ----------
     phi_matrices : List[NDArray]
@@ -47,19 +48,19 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
     ground_truth : Dict
         Metadata about injected effects for evaluation
     """
-    
+
     def __init__(
         self,
         n_series: int,
         ar_order: int = 2,
         exog_order: int = 1,
-        seed: Optional[int] = None
+        seed: Optional[int] = None,
     ):
         super().__init__(seed)
         self.n_series = n_series
         self.ar_order = ar_order
         self.exog_order = exog_order
-        
+
         # Initialize coefficient matrices
         self.phi_matrices: List[NDArray] = []
         self.b_matrices: List[NDArray] = []
@@ -67,18 +68,18 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         self.noise_cov: Optional[NDArray] = None
         self.interaction_functions: List[Callable] = []
         self.ground_truth: Dict = {}
-        
+
     def configure_coefficients(
         self,
         phi_matrices: Optional[List[NDArray]] = None,
         b_matrices: Optional[List[NDArray]] = None,
         intercept: Optional[NDArray] = None,
         noise_cov: Optional[NDArray] = None,
-        ensure_stationarity: bool = True
+        ensure_stationarity: bool = True,
     ) -> None:
         """
         Configure VAR coefficient matrices.
-        
+
         Parameters
         ----------
         phi_matrices : Optional[List[NDArray]]
@@ -98,25 +99,31 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         else:
             assert intercept.shape == (self.n_series,), "Intercept shape mismatch"
             self.intercept = intercept
-            
+
         # Set noise covariance
         if noise_cov is None:
             self.noise_cov = np.eye(self.n_series)
         else:
-            assert noise_cov.shape == (self.n_series, self.n_series), "Noise cov shape mismatch"
+            assert noise_cov.shape == (
+                self.n_series,
+                self.n_series,
+            ), "Noise cov shape mismatch"
             self.noise_cov = noise_cov
-            
+
         # Set AR matrices
         if phi_matrices is None:
             self.phi_matrices = self._generate_random_phi_matrices(ensure_stationarity)
         else:
             assert len(phi_matrices) == self.ar_order, "Number of phi matrices mismatch"
             for phi in phi_matrices:
-                assert phi.shape == (self.n_series, self.n_series), "Phi matrix shape mismatch"
+                assert phi.shape == (
+                    self.n_series,
+                    self.n_series,
+                ), "Phi matrix shape mismatch"
             self.phi_matrices = phi_matrices
             if ensure_stationarity:
                 self._ensure_stationarity()
-                
+
         # Set exogenous matrices
         if b_matrices is None:
             # Default: 2 exogenous variables (holiday indicator, temperature)
@@ -126,26 +133,28 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
                 for _ in range(self.exog_order + 1)
             ]
         else:
-            assert len(b_matrices) == self.exog_order + 1, "Number of B matrices mismatch"
+            assert (
+                len(b_matrices) == self.exog_order + 1
+            ), "Number of B matrices mismatch"
             self.b_matrices = b_matrices
-            
+
     def _generate_random_phi_matrices(self, ensure_stationarity: bool) -> List[NDArray]:
         """Generate random AR coefficient matrices."""
         matrices = []
         for _ in range(self.ar_order):
             # Generate sparse matrix with some cross-series effects
             phi = np.zeros((self.n_series, self.n_series))
-            
+
             # Diagonal (own-lag) effects: 0.3 to 0.6
             np.fill_diagonal(phi, self.random_state.uniform(0.3, 0.6, self.n_series))
-            
+
             # Random cross-series effects (sparse)
             mask = self.random_state.rand(self.n_series, self.n_series) < 0.3
             mask = mask & ~np.eye(self.n_series, dtype=bool)
             phi[mask] = self.random_state.uniform(-0.2, 0.2, mask.sum())
-            
+
             matrices.append(phi)
-            
+
         if ensure_stationarity:
             # Scale down if needed
             total_phi = sum(matrices)
@@ -153,9 +162,9 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             if max_eig >= 0.95:
                 scale = 0.9 / max_eig
                 matrices = [phi * scale for phi in matrices]
-                
+
         return matrices
-        
+
     def _ensure_stationarity(self) -> None:
         """Scale phi matrices to ensure stationarity (eigenvalues inside unit circle)."""
         total_phi = sum(self.phi_matrices)
@@ -163,7 +172,7 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         if max_eig >= 0.95:
             scale = 0.9 / max_eig
             self.phi_matrices = [phi * scale for phi in self.phi_matrices]
-            
+
     def add_interaction_effect(
         self,
         series_i: int,
@@ -171,13 +180,13 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         lag: int,
         exog_index: int,
         strength: float,
-        interaction_type: str = "multiplicative"
+        interaction_type: str = "multiplicative",
     ) -> None:
         """
         Add an explicit interaction effect between lagged series and exogenous variable.
-        
+
         Creates: Y_i(t) += strength * X_exog(t) * Y_j(t-lag)
-        
+
         Parameters
         ----------
         series_i : int
@@ -193,13 +202,14 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         interaction_type : str, default="multiplicative"
             Type of interaction: "multiplicative", "threshold", "saturating"
         """
+
         def interaction_fn(y_history: NDArray, x_current: NDArray, t: int) -> NDArray:
             """Compute interaction effect at time t."""
             effect = np.zeros(self.n_series)
             if t >= lag:
                 y_lag = y_history[series_j, t - lag]
                 x_val = x_current[exog_index]
-                
+
                 if interaction_type == "multiplicative":
                     effect[series_i] = strength * x_val * y_lag
                 elif interaction_type == "threshold":
@@ -209,11 +219,11 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
                 elif interaction_type == "saturating":
                     # Saturating effect: tanh
                     effect[series_i] = strength * np.tanh(x_val * y_lag)
-                    
+
             return effect
-            
+
         self.interaction_functions.append(interaction_fn)
-        
+
         # Store ground truth
         interaction_key = f"interaction_{len(self.interaction_functions)}"
         self.ground_truth[interaction_key] = {
@@ -222,18 +232,15 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             "lag": lag,
             "exog_index": exog_index,
             "strength": strength,
-            "type": interaction_type
+            "type": interaction_type,
         }
-        
+
     def generate_exogenous(
-        self,
-        n_steps: int,
-        freq: str = "D",
-        start_date: Optional[str] = None
+        self, n_steps: int, freq: str = "D", start_date: Optional[str] = None
     ) -> pd.DataFrame:
         """
         Generate exogenous variables (holidays, temperature, etc.).
-        
+
         Parameters
         ----------
         n_steps : int
@@ -242,7 +249,7 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             Frequency: "D" for daily, "W" for weekly
         start_date : Optional[str]
             Start date in YYYY-MM-DD format
-            
+
         Returns
         -------
         pd.DataFrame
@@ -250,14 +257,14 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         """
         if start_date is None:
             start_date = "2020-01-01"
-            
+
         date_range = pd.date_range(start=start_date, periods=n_steps, freq=freq)
-        
+
         # Holiday indicator (weekends + some random holidays)
         is_weekend = date_range.weekday >= 5
         random_holidays = self.random_state.rand(n_steps) < 0.05  # 5% of days
         holiday = (is_weekend | random_holidays).astype(float)
-        
+
         # Synthetic temperature (annual cycle + noise)
         days = np.arange(n_steps)
         if freq == "D":
@@ -266,30 +273,30 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             period = 52.18
         else:
             period = 365.25
-            
+
         temperature = (
-            10 + 15 * np.sin(2 * np.pi * days / period) +
-            self.random_state.normal(0, 2, size=n_steps)
+            10
+            + 15 * np.sin(2 * np.pi * days / period)
+            + self.random_state.normal(0, 2, size=n_steps)
         )
-        
-        exog_df = pd.DataFrame({
-            "holiday": holiday,
-            "temperature": temperature
-        }, index=date_range)
-        
+
+        exog_df = pd.DataFrame(
+            {"holiday": holiday, "temperature": temperature}, index=date_range
+        )
+
         return exog_df
-        
+
     def generate(
         self,
         n_steps: int,
         exog_data: Optional[pd.DataFrame] = None,
         freq: str = "D",
         start_date: Optional[str] = None,
-        return_metadata: bool = True
+        return_metadata: bool = True,
     ) -> pd.DataFrame:
         """
         Generate synthetic multivariate time series with interaction effects.
-        
+
         Parameters
         ----------
         n_steps : int
@@ -302,7 +309,7 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             Start date in YYYY-MM-DD format
         return_metadata : bool, default=True
             If True, includes ground truth metadata in returned DataFrame
-            
+
         Returns
         -------
         pd.DataFrame
@@ -311,66 +318,62 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         # Ensure configuration
         if self.intercept is None:
             self.configure_coefficients()
-            
+
         # Generate or use provided exogenous data
         if exog_data is None:
             exog_data = self.generate_exogenous(n_steps, freq, start_date)
         else:
             assert len(exog_data) == n_steps, "Exogenous data length mismatch"
-            
-        n_exog = exog_data.shape[1]
-        
+
+        # n_exog = exog_data.shape[1]
+
         # Initialize output array
-        Y = np.zeros((self.n_series, n_steps))
-        
+        # Naming follows mathematical notation; disable naming check for this local variable
+        Y = np.zeros((self.n_series, n_steps))  # noqa: N806
+
         # Initialize first ar_order observations with small random values
-        Y[:, :self.ar_order] = self.random_state.randn(
-            self.n_series, self.ar_order
-        ) * 0.1 + 1.0
-        
+        Y[:, : self.ar_order] = (
+            self.random_state.randn(self.n_series, self.ar_order) * 0.1 + 1.0
+        )
+
         # Convert exog to numpy array
         X = exog_data.values.T  # shape: (n_exog, n_steps)
-        
+
         # Generate time series
         for t in range(self.ar_order, n_steps):
             # Start with intercept
             Y[:, t] = self.intercept.copy()
-            
+
             # Add AR terms: Σ(Φ_l * Y_{t-l})
             for lag in range(1, self.ar_order + 1):
                 Y[:, t] += self.phi_matrices[lag - 1] @ Y[:, t - lag]
-                
+
             # Add exogenous terms: Σ(B_r * X_{t-r})
             for lag in range(self.exog_order + 1):
                 if t >= lag:
                     Y[:, t] += self.b_matrices[lag] @ X[:, t - lag]
-                    
+
             # Add interaction effects
             for interaction_fn in self.interaction_functions:
                 Y[:, t] += interaction_fn(Y, X[:, t], t)
-                
+
             # Add noise
             noise = self.random_state.multivariate_normal(
-                np.zeros(self.n_series),
-                self.noise_cov
+                np.zeros(self.n_series), self.noise_cov
             )
             Y[:, t] += noise
-            
+
             # Ensure non-negative (demand should be >= 0)
             Y[:, t] = np.maximum(Y[:, t], 0.0)
-            
+
         # Create DataFrame
         series_cols = [f"series_{i}" for i in range(self.n_series)]
-        result_df = pd.DataFrame(
-            Y.T,
-            columns=series_cols,
-            index=exog_data.index
-        )
-        
+        result_df = pd.DataFrame(Y.T, columns=series_cols, index=exog_data.index)
+
         # Add exogenous variables
         for col in exog_data.columns:
             result_df[col] = exog_data[col].values
-            
+
         # Add metadata if requested
         if return_metadata:
             result_df.attrs["ground_truth"] = self.ground_truth
@@ -379,13 +382,13 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             result_df.attrs["n_series"] = self.n_series
             result_df.attrs["ar_order"] = self.ar_order
             result_df.attrs["exog_order"] = self.exog_order
-            
+
         return result_df
-        
+
     def get_ground_truth_summary(self) -> Dict:
         """
         Get a summary of ground truth effects for evaluation.
-        
+
         Returns
         -------
         Dict
@@ -396,21 +399,21 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             "ar_effects": {},
             "cross_series_effects": {},
             "exogenous_effects": {},
-            "interactions": self.ground_truth
+            "interactions": self.ground_truth,
         }
-        
+
         # AR effects (diagonal of phi matrices)
         for lag, phi in enumerate(self.phi_matrices, 1):
             summary["ar_effects"][f"lag_{lag}"] = np.diag(phi).tolist()
-            
+
         # Cross-series effects (off-diagonal)
         for lag, phi in enumerate(self.phi_matrices, 1):
             mask = ~np.eye(self.n_series, dtype=bool)
             if np.any(phi[mask] != 0):
                 summary["cross_series_effects"][f"lag_{lag}"] = phi.tolist()
-                
+
         # Exogenous effects
         for lag, b in enumerate(self.b_matrices):
             summary["exogenous_effects"][f"lag_{lag}"] = b.tolist()
-            
+
         return summary

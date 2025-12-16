@@ -71,7 +71,7 @@ class SingleSeriesGenerator(BaseGenerator):
             - seasonality : bool, optional whether to add seasonality (default: False)
             - ar_coefficients : list or array, optional autoregressive coefficients for AR(p) model
               (default: None). If provided, applies AR process: y_t = sum(phi_i * y_{t-i}) + noise
-            - allow_negative : bool, optional whether to allow negative demand values (default: True)
+            - allow_negative : bool, optional whether to allow negative demand values (default:True)
 
         Returns
         -------
