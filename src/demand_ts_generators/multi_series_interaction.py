@@ -6,7 +6,7 @@ with explicit interaction terms designed for explainability analysis using
 SHAP interaction values (ShapIQ).
 """
 
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -69,30 +69,29 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         self.interaction_functions: List[Callable] = []
         self.ground_truth: Dict = {}
 
-    def configure_coefficients(
-        self,
-        phi_matrices: Optional[List[NDArray]] = None,
-        b_matrices: Optional[List[NDArray]] = None,
-        intercept: Optional[NDArray] = None,
-        noise_cov: Optional[NDArray] = None,
-        ensure_stationarity: bool = True,
-    ) -> None:
+    def configure_coefficients(self, **kwargs: Any) -> None:
         """
         Configure VAR coefficient matrices.
 
         Parameters
         ----------
-        phi_matrices : Optional[List[NDArray]]
+        phi_matrices : Optional[List[NDArray]], default=None
             List of AR coefficient matrices. If None, random stable matrices are generated.
-        b_matrices : Optional[List[NDArray]]
+        b_matrices : Optional[List[NDArray]], default=None
             List of exogenous coefficient matrices. If None, random matrices are generated.
-        intercept : Optional[NDArray]
+        intercept : Optional[NDArray], default=None
             Constant vector. If None, zeros are used.
-        noise_cov : Optional[NDArray]
+        noise_cov : Optional[NDArray], default=None
             Noise covariance matrix. If None, identity matrix is used.
         ensure_stationarity : bool, default=True
             If True, scales phi_matrices to ensure stability (eigenvalues < 1)
         """
+        phi_matrices = kwargs.get("phi_matrices", None)
+        b_matrices = kwargs.get("b_matrices", None)
+        intercept = kwargs.get("intercept", None)
+        noise_cov = kwargs.get("noise_cov", None)
+        ensure_stationarity = kwargs.get("ensure_stationarity", True)
+
         # Set intercept
         if intercept is None:
             self.intercept = np.zeros(self.n_series)
@@ -286,35 +285,37 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
 
         return exog_df
 
-    def generate(
-        self,
-        n_steps: int,
-        exog_data: Optional[pd.DataFrame] = None,
-        freq: str = "D",
-        start_date: Optional[str] = None,
-        return_metadata: bool = True,
-    ) -> pd.DataFrame:
+    def generate(self, **kwargs: Any) -> pd.DataFrame:
         """
         Generate synthetic multivariate time series with interaction effects.
 
         Parameters
         ----------
-        n_steps : int
-            Number of time steps to generate
-        exog_data : Optional[pd.DataFrame]
-            Exogenous variables. If None, generated automatically.
-        freq : str, default="D"
-            Frequency: "D" for daily, "W" for weekly
-        start_date : Optional[str]
-            Start date in YYYY-MM-DD format
-        return_metadata : bool, default=True
-            If True, includes ground truth metadata in returned DataFrame
+        **kwargs : Any
+            Optional keyword arguments:
+            - n_steps : int, default=365
+                Number of time steps to generate
+            - freq : str, default="D"
+                Frequency: "D" for daily, "W" for weekly
+            - start_date : str, default="2020-01-01"
+                Start date in YYYY-MM-DD format
+            - exog_data : pd.DataFrame, default=None
+                Pre-generated exogenous data. If None, will be generated.
+            - return_metadata : bool, default=False
+                Whether to add ground truth metadata to result attributes
 
         Returns
         -------
         pd.DataFrame
             Generated time series with columns for each series and exogenous variables
         """
+        # Parse kwargs with defaults
+        n_steps = kwargs.get("n_steps", 365)
+        freq = kwargs.get("freq", "D")
+        start_date = kwargs.get("start_date", "2020-01-01")
+        exog_data = kwargs.get("exog_data", None)
+        return_metadata = kwargs.get("return_metadata", False)
+
         # Ensure configuration
         if self.intercept is None:
             self.configure_coefficients()
@@ -340,6 +341,10 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
         X = exog_data.values.T  # shape: (n_exog, n_steps)
 
         # Generate time series
+        # Narrow optional attributes for type checkers
+        assert self.intercept is not None
+        assert self.noise_cov is not None
+
         for t in range(self.ar_order, n_steps):
             # Start with intercept
             Y[:, t] = self.intercept.copy()

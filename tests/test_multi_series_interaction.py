@@ -2,14 +2,15 @@
 
 import numpy as np
 import pandas as pd
+from typing import cast
 
-from demand_ts_generators.multi_series_interaction import MultiSeriesInteractionGenerator
+from demand_ts_generators.multi_series_interaction import MultiSeriesInteractionGenerator 
 
 
 class TestMultiSeriesInteractionGenerator:
     """Test suite for VARX generator with interaction effects."""
 
-    def test_initialization(self):
+    def test_initialization(self) -> None:
         """Test generator initialization."""
         generator = MultiSeriesInteractionGenerator(
             n_series=3,
@@ -22,7 +23,7 @@ class TestMultiSeriesInteractionGenerator:
         assert generator.exog_order == 1
         assert generator.seed == 42
 
-    def test_configure_coefficients_defaults(self):
+    def test_configure_coefficients_defaults(self) -> None:
         """Test coefficient configuration with defaults."""
         generator = MultiSeriesInteractionGenerator(n_series=3, seed=42)
         generator.configure_coefficients()
@@ -34,7 +35,7 @@ class TestMultiSeriesInteractionGenerator:
         assert len(generator.phi_matrices) == generator.ar_order
         assert len(generator.b_matrices) == generator.exog_order + 1
 
-    def test_configure_coefficients_custom(self):
+    def test_configure_coefficients_custom(self) -> None:
         """Test coefficient configuration with custom matrices."""
         generator = MultiSeriesInteractionGenerator(n_series=2, ar_order=1, seed=42)
 
@@ -49,10 +50,12 @@ class TestMultiSeriesInteractionGenerator:
         )
 
         assert np.allclose(generator.phi_matrices[0], phi1)
+        assert generator.intercept is not None
         assert np.allclose(generator.intercept, intercept)
+        assert generator.noise_cov is not None
         assert np.allclose(generator.noise_cov, noise_cov)
 
-    def test_stationarity_enforcement(self):
+    def test_stationarity_enforcement(self) -> None:
         """Test that stationarity is enforced."""
         generator = MultiSeriesInteractionGenerator(n_series=2, ar_order=1, seed=42)
 
@@ -68,7 +71,7 @@ class TestMultiSeriesInteractionGenerator:
         eigenvals = np.linalg.eigvals(generator.phi_matrices[0])
         assert np.all(np.abs(eigenvals) < 0.95)
 
-    def test_add_interaction_effect(self):
+    def test_add_interaction_effect(self) -> None:
         """Test adding interaction effects."""
         generator = MultiSeriesInteractionGenerator(n_series=3, seed=42)
 
@@ -88,7 +91,7 @@ class TestMultiSeriesInteractionGenerator:
         assert generator.ground_truth["interaction_1"]["lag"] == 1
         assert generator.ground_truth["interaction_1"]["strength"] == 0.5
 
-    def test_generate_exogenous(self):
+    def test_generate_exogenous(self) -> None:
         """Test exogenous variable generation."""
         generator = MultiSeriesInteractionGenerator(n_series=3, seed=42)
 
@@ -107,7 +110,7 @@ class TestMultiSeriesInteractionGenerator:
         assert exog["temperature"].min() > -20
         assert exog["temperature"].max() < 50
 
-    def test_generate_basic(self):
+    def test_generate_basic(self) -> None:
         """Test basic time series generation."""
         generator = MultiSeriesInteractionGenerator(
             n_series=3,
@@ -130,7 +133,7 @@ class TestMultiSeriesInteractionGenerator:
         for i in range(3):
             assert (data[f"series_{i}"] >= 0).all()
 
-    def test_generate_with_custom_exog(self):
+    def test_generate_with_custom_exog(self) -> None:
         """Test generation with custom exogenous data."""
         generator = MultiSeriesInteractionGenerator(n_series=2, seed=42)
 
@@ -147,7 +150,7 @@ class TestMultiSeriesInteractionGenerator:
         assert np.allclose(data["holiday"], exog["holiday"])
         assert np.allclose(data["temperature"], exog["temperature"])
 
-    def test_generate_with_interactions(self):
+    def test_generate_with_interactions(self) -> None:
         """Test generation with explicit interaction effects."""
         generator = MultiSeriesInteractionGenerator(n_series=2, ar_order=2, seed=42)
         generator.configure_coefficients()
@@ -168,7 +171,7 @@ class TestMultiSeriesInteractionGenerator:
         assert "ground_truth" in data.attrs
         assert "interaction_1" in data.attrs["ground_truth"]
 
-    def test_ground_truth_summary(self):
+    def test_ground_truth_summary(self) -> None:
         """Test ground truth summary generation."""
         generator = MultiSeriesInteractionGenerator(n_series=2, ar_order=2, seed=42)
         generator.configure_coefficients()
@@ -190,7 +193,7 @@ class TestMultiSeriesInteractionGenerator:
 
         assert "interaction_1" in summary["interactions"]
 
-    def test_reproducibility(self):
+    def test_reproducibility(self) -> None:
         """Test that same seed produces same results."""
         gen1 = MultiSeriesInteractionGenerator(n_series=2, seed=42)
         gen2 = MultiSeriesInteractionGenerator(n_series=2, seed=42)
@@ -201,7 +204,7 @@ class TestMultiSeriesInteractionGenerator:
         assert np.allclose(data1["series_0"], data2["series_0"])
         assert np.allclose(data1["series_1"], data2["series_1"])
 
-    def test_different_interaction_types(self):
+    def test_different_interaction_types(self) -> None:
         """Test different interaction types."""
         generator = MultiSeriesInteractionGenerator(n_series=2, seed=42)
 
@@ -227,7 +230,7 @@ class TestMultiSeriesInteractionGenerator:
         assert data.attrs["ground_truth"]["interaction_1"]["type"] == "multiplicative"
         assert data.attrs["ground_truth"]["interaction_2"]["type"] == "threshold"
 
-    def test_weekly_frequency(self):
+    def test_weekly_frequency(self) -> None:
         """Test generation with weekly frequency."""
         generator = MultiSeriesInteractionGenerator(n_series=2, seed=42)
 

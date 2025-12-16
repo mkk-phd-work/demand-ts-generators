@@ -1,5 +1,7 @@
 """Tests for the base generator class."""
 
+from typing import Any
+import pandas as pd
 
 from demand_ts_generators.base import BaseGenerator
 
@@ -7,10 +9,9 @@ from demand_ts_generators.base import BaseGenerator
 class DummyGenerator(BaseGenerator):
     """Dummy generator for testing purposes."""
 
-    def generate(self, **kwargs):
+    def generate(self, **kwargs: Any) -> pd.DataFrame:
         """Generate dummy data."""
-        return None
-
+        return pd.DataFrame()
 
 def test_base_generator_initialization() -> None:
     """Test base generator initialization."""
