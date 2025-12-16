@@ -1,6 +1,7 @@
 """Tests for the base generator class."""
 
 from typing import Any
+
 import pandas as pd
 
 from demand_ts_generators.base import BaseGenerator

@@ -96,11 +96,15 @@ class ExogenousFactorsGenerator(BaseGenerator):
         for factor_type in self.factor_types:
             if factor_type == "promotion":
                 # Binary indicator for promotions (store as float for downstream consistency)
-                data[factor_type] = self.random_state.binomial(1, promotion_prob, self.length).astype(float)
+                data[factor_type] = self.random_state.binomial(
+                    1, promotion_prob, self.length
+                ).astype(float)
 
             elif factor_type == "holiday":
                 # Binary indicator for holidays (store as float for downstream consistency)
-                data[factor_type] = self.random_state.binomial(1, holiday_prob, self.length).astype(float)
+                data[factor_type] = self.random_state.binomial(
+                    1, holiday_prob, self.length
+                ).astype(float)
 
             elif factor_type == "temperature":
                 # Temperature with seasonal pattern

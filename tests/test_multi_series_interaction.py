@@ -1,10 +1,10 @@
 """Tests for MultiSeriesInteractionGenerator."""
 
+
 import numpy as np
 import pandas as pd
-from typing import cast
 
-from demand_ts_generators.multi_series_interaction import MultiSeriesInteractionGenerator 
+from demand_ts_generators.multi_series_interaction import MultiSeriesInteractionGenerator
 
 
 class TestMultiSeriesInteractionGenerator:

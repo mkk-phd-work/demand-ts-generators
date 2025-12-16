@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-from statsmodels.tsa.vector_ar.var_model import VARProcess # type: ignore
+from statsmodels.tsa.vector_ar.var_model import VARProcess  # type: ignore
 
 from demand_ts_generators.base import BaseGenerator
 

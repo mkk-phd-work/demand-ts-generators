@@ -6,7 +6,6 @@ with explicit interaction terms designed for explainability analysis using
 SHAP interaction values (ShapIQ).
 """
 
-import logging
 from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
@@ -223,7 +222,7 @@ class MultiSeriesInteractionGenerator(BaseGenerator):
             return effect
 
         self.interaction_functions.append(interaction_fn)
-        logging.info(f"added interaction effect: \"{interaction_type}\" between series {series_i} and {series_j} with lag {lag}, exog_index {exog_index}, strength {strength}")
+
         # Store ground truth
         interaction_key = f"interaction_{len(self.interaction_functions)}"
         self.ground_truth[interaction_key] = {
