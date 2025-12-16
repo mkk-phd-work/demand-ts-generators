@@ -165,7 +165,7 @@ class TestMultiSeriesInteractionGenerator:
             interaction_type="multiplicative"
         )
 
-        data = generator.generate(n_steps=200)
+        data = generator.generate(n_steps=200, return_metadata=True)
 
         assert len(data) == 200
         assert "ground_truth" in data.attrs
@@ -222,8 +222,9 @@ class TestMultiSeriesInteractionGenerator:
 
         assert len(generator.interaction_functions) == 2
 
-        data = generator.generate(n_steps=100)
-
+        data = generator.generate(n_steps=100, return_metadata=True)
+        assert "ground_truth" in data.attrs
+        print(data.attrs["ground_truth"])
         # Check both interactions are recorded
         assert "interaction_1" in data.attrs["ground_truth"]
         assert "interaction_2" in data.attrs["ground_truth"]
